@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ReelCatch</title><link rel="stylesheet" href="style.css"></head>
+<body><header><img src="icon.png" width="30" alt=""><strong>ReelCatch</strong><span id="badge">Connecting</span></header>
+<nav><button data-page="video">Video</button><button data-page="episodes">Episodes</button><button data-page="queue" id="qtab">Queue</button><button data-page="history">History</button></nav>
+<main>
+<div id="video">
+<section><small id="site">THIS TAB</small><h1 id="title">Checking playback…</h1><div id="meta"></div>
+<div id="format"><div class="row">
+<label>Format<select id="output" aria-label="File format"><option value="mp4">MP4 video</option><option value="mkv">MKV video</option><option value="original">Original</option><option value="mp3">MP3 audio</option><option value="m4a">M4A audio</option><option value="wav">WAV audio</option></select></label>
+<label id="qualityLabel">Quality<select id="quality" aria-label="Video quality"><option value="best">Best available</option><option value="2160">Up to 2160p</option><option value="1440">Up to 1440p</option><option value="1080">Up to 1080p</option><option value="720">Up to 720p</option><option value="480">Up to 480p</option><option value="360">Up to 360p</option></select></label></div>
+<label id="subLabel"><input type="checkbox" id="subs"> Include subtitles if available</label></div>
+<button class="primary" id="go"  hidden>Download</button>
+<div class="row" id="extra" hidden><button id="record">● Record playback</button><button id="direct" hidden>Save in Chrome</button></div></section>
+<h2>Download a link</h2><form class="row" id="paste"><input id="url" type="url" required placeholder="Paste a video or stream URL" aria-label="Video URL"><button class="green">Add</button></form>
+</div>
+<div id="episodes" hidden>
+<h2>Episode links</h2>
+<input id="pattern" aria-label="Episode link" placeholder="Paste an episode URL or use {ep}">
+<p id="explain"></p>
+<div class="row"><label>From <input type="number" id="from" min="0"></label><label>To <input type="number" id="to" min="0"></label><button id="season">All found</button></div>
+<label id="generate"><input type="checkbox" id="guess"> Fill gaps using the URL pattern</label>
+<div id="preview"></div>
+<button class="primary" id="batch">Queue episodes</button>
+</div>
+<div id="queue" hidden><div class="row"><h2>Downloads</h2><button id="hold"></button></div><p id="holdhint"></p><div id="jobs"></div></div>
+<div id="history" hidden><h2>Saved files</h2><p>Remove hides an entry and keeps the file.</p><div id="files"></div></div>
+<dialog id="speed"><form id="rateform">
+<h2>Download speed</h2><p id="which"></p>
+<div class="row"><input type="number" required min="0" step="1" id="rate" aria-label="Speed"><select id="unit" aria-label="Speed unit"><option value="1">KiB/s</option><option value="1024">MiB/s</option></select><button type="button" id="unlimit">Unlimited</button></div>
+<p>Applies to this download only. Enter 0 for unlimited.</p>
+<div class="row"><button type="button" id="close">Back</button><button class="green">Apply</button></div></form></dialog>
+<div id="notice" role="status"></div>
+<footer class="row"><button id="folder">Open folder ↗</button><button id="chrome">Chrome downloads ↗</button></footer>
+</main><script src="detect.js"></script><script src="popup.js"></script></body></html>

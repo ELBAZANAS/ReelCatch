@@ -1,0 +1,8 @@
+Development/
+helper/lib/
+helper/ffmpeg.exe
+helper/host.json
+helper/launch.cmd
+__pycache__/
+*.log
+.env*
