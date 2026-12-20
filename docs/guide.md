@@ -1,10 +1,10 @@
-# ReelCatch 2.1 · Chrome on Windows
+# ReelCatch 2.3 · Chrome on Windows
 
 Open ReelCatch with Alt+Shift+V or the toolbar icon. After an update, refresh tabs that were already open so the new player detector can run.
 
 ## Video
 
-YouTube watch and Shorts links, Instagram Reel links, direct media links and common episode URLs work from the address alone. Other pages need a visible video that has played. It ignores YouTube home, search, and channel feeds, and Instagram feeds. A paused video can still qualify. The extension no longer lists background requests. On other sites, the most prominent playing video is preferred. Ads and previews can sometimes resemble a real player.
+YouTube watch and Shorts links, Instagram Reel links and direct media links work from the address alone. On episode pages the extension looks inside visible embedded players for direct files or streaming playlists. If the player loads late, wait for Direct file or Stream to appear. Press Play if needed. Refresh the tab once after updating. Other pages need a visible video that has played. It ignores YouTube home, search, and channel feeds, and Instagram feeds. A paused video can still qualify. The extension no longer lists background requests. On other sites, the most prominent playing video is preferred. Ads and previews can sometimes resemble a real player.
 
 Use **Download a link** for a page or a direct media URL. Choose MP4, MKV, Original, MP3, M4A or WAV under Format before downloading a video, adding a link or queuing episodes. Original keeps the format chosen by the downloader. Video quality is a preferred maximum when the source supplies resolution information. Subtitles request available English, Chinese and Japanese files. Instagram Reels prefer a combined MP4 with audio. Some sites require sign-in or reject downloading. The helper does not import your browser cookies or unlock DRM.
 
@@ -18,7 +18,7 @@ You can paste an episode URL. Replace the changing number with {ep} if needed. F
 
 ## Queue and speed
 
-Pause keeps temporary files. Resume retrieves the source again and continues where the server and format allow. Some segments may be fetched again. If a server rejects a byte range, use Delete and start a new job only if you want to restart. Delete stops an unfinished job and removes its temporary data. Holding the queue prevents new jobs starting while active jobs finish. Some network errors put the queue on hold. Resume releases that hold. Closing Chrome can interrupt active jobs. Check Queue after reopening.
+Pause keeps temporary files. Resume retrieves the source again and continues where the server and format allow. Some segments may be fetched again. If a server rejects a byte range, use Delete and start a new job only if you want to restart. Delete stops an unfinished job and removes its temporary data. Holding the queue prevents new jobs starting while active jobs finish. A connection error affects only that file. Choose Resume or submit the same single link again to retry it. Only **Hold queue** pauses the queue. Choose **Continue queue** to release it. Pending downloads from an older held queue are individually paused on update. Closing Chrome can interrupt active jobs. Check Queue after reopening.
 
 There is no global speed or simultaneous download cap. Jobs start a fraction of a second apart. Large batches can use significant memory, CPU and bandwidth. Choose Speed beside a queued or running job to set its own KiB/s or MiB/s rate. Unlimited resets that file only. Speed changes apply during the transfer without restarting it. Rates are approximate and apply to native HTTP transfers including compatible HLS and DASH fragments. They do not control external players, browser downloads or local conversion.
 

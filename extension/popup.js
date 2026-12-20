@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),native=m=>chrome.runtime.sendNativeMessage('local.reelcatch',m)
-let tab,page='video',state,player,links=[],ready=false,items=[],lastURL=''
+let ping,tab,page='video',state,player,links=[],ready=false,items=[],lastURL=''
 const note=t=>$('notice').textContent=t
 function el(tag,text,cls=''){
   const e=document.createElement(tag)
@@ -30,7 +30,9 @@ function render(){
   const jobs=state.jobs,waiting=jobs.filter(j=>j.state!=='done')
   $('qtab').textContent='Queue'+(waiting.length?' '+waiting.length:'')
   $('hold').textContent=state.held?'Continue queue':'Hold queue'
-  $('holdhint').textContent=state.held?'Waiting jobs are on hold. Resume an interrupted file or continue the queue.':'Holding the queue lets active files finish.'
+  $('holdhint').textContent=state.held?'Queue paused. Select Continue queue to start pending downloads.':''
+  $('holdhint').hidden=!state.held
+  $('hold').classList.toggle('green',state.held)
   if(!['queue','history'].includes(page))return
   const history=page==='history',box=$(history?'files':'jobs')
   box.replaceChildren()
@@ -39,7 +41,8 @@ function render(){
   for(const j of list){
     const card=el('div','','card'),name=el('div',j.file||j.episode||j.title,'name')
     name.title=name.textContent
-    card.append(name,el('div',history?new Date(j.date).toLocaleString():j.status,'detail'+(j.state==='error'?' error':'')))
+    const status=j.state==='queued'?(state.held?'On hold · Select Continue queue':'Starting soon…'):j.status
+    card.append(name,el('div',history?new Date(j.date).toLocaleString():status,'detail'+(j.state==='error'?' error':'')))
     if(!history)card.prepend(el('div',(j.format|| (j.quality==='audio'?'mp3':'original')).toUpperCase()+(j.quality!=='best'&&j.quality!=='audio'?'  ·  ≤ '+j.quality+'p':''),'filetype'))
     const pct=j.status.match(/([\d.]+)%/)
     if(pct&&!history){
@@ -50,7 +53,8 @@ function render(){
       b.onclick=async()=>{
         b.disabled=true
         try{
-          if(cmd==='speed'){
+          if(cmd==='continue')await send('hold',{value:false})
+          else if(cmd==='speed'){
             $('speed').dataset.job=j.id
             $('which').textContent=j.episode||j.title
             $('rate').value=j.rate||0
@@ -58,14 +62,23 @@ function render(){
             $('speed').showModal()
             $('rate').select()
           }else if(cmd==='show')await native({action:'show',file:j.file})
-          else await send(cmd,{id:j.id})
+          else if(cmd==='resume'&&!j.hasBytes&&j.state==='error'){
+            const t=await chrome.tabs.get(tab.id)
+            const same=t.url===(j.pageUrl||j.url)||(!j.pageUrl&&t.title===j.title&&route(t.url)?.kind==='Episode')
+            const source=same?await inspect():null
+            if(same&&!source&&route(t.url)?.kind==='Episode'){
+              show('video');return
+            }
+            await send(cmd,{id:j.id,source})
+          }else await send(cmd,{id:j.id})
         }catch(e){note(e.message)}finally{b.disabled=false}
       }
       card.append(b)
     }
     if(history){btn('Show file','show');btn('Remove','remove',true)}
     else if(!['pausing','canceling'].includes(j.state)){
-      if(['running','queued'].includes(j.state))btn('Pause','pause')
+      if(j.state==='queued'&&state.held)btn('Start queue','continue')
+      else if(['running','queued'].includes(j.state))btn('Pause','pause')
       else btn('Resume','resume')
       btn(j.rate?'Speed · '+j.rate+' KiB/s':'Speed · Unlimited','speed')
       btn('Delete','cancel',true)
@@ -79,7 +92,7 @@ function formatUI(){
   $('go').textContent=isAudio()?'↓  Download '+$('output').value.toUpperCase():$('go').dataset.label||'↓  Download video'
 }
 async function add(list){
-  if(!ready)throw Error('Local helper offline. Check that ReelCatch is installed.')
+  if(!ready&&!await ping)throw Error('Local helper offline. Check that ReelCatch is installed.')
   const {count}=await send('add',{items:list.map(i=>({...i,format:$('output').value,quality:isAudio()?'best':$('quality').value,subs:!isAudio()&&$('subs').checked}))})
   show('queue')
   if(!count)note('Already in your queue.')
@@ -103,9 +116,21 @@ async function inspect(collect=false){
     $('pattern').value=['Video','Episode'].includes(r?.kind)&&(episode(t.url)||links.length)?t.url:''
     setupRange()
   }
-  const eligible=info.filter(f=>f.area&&(!f.id||f.parent===0&&topInfo?.frames.some(src=>{
-    try{return src===f.href||new URL(src).origin===new URL(f.href).origin}catch{return false}
-  })))
+  const episodePage=r?.kind==='Episode'
+  function visibleChain(f){
+    const visited=new Set()
+    while(f.id){
+      if(visited.has(f.id))return false
+      visited.add(f.id)
+      const parent=info.find(x=>x.id===f.parent)
+      if(!parent?.frames?.some(src=>{
+        try{return src===f.href||new URL(src).origin===new URL(f.href).origin}catch{return false}
+      }))return false
+      f=parent
+    }
+    return true
+  }
+  const eligible=info.filter(f=>f.area&&(f.started||episodePage)&&visibleChain(f))
   player=eligible.sort((a,b)=>Number(a.paused)-Number(b.paused)||b.area-a.area)[0]
   const recording=info.find(f=>f.recording)
   if(recording)player=recording
@@ -113,17 +138,20 @@ async function inspect(collect=false){
   const known=r&&(r.kind==='YouTube'||r.kind==='Reel'||r.kind==='Media'||r.kind==='Episode')
   $('title').textContent=player||known?(r.kind==='Reel'?'Current Reel':t.title):'No video playing'
   $('meta').textContent=player?[player.height?player.height+'p':'',player.paused?'Paused':'Playing',Number.isFinite(player.duration)?Math.floor(player.duration/60)+':'+String(Math.floor(player.duration%60)).padStart(2,'0'):''].filter(Boolean).join('  ·  '):known?'Video link detected':'Start a video or paste a link below.'
-  $('go').hidden=!known&&!player?.area
+  const waiting=episodePage&&!(player?.source||player?.manifest)
+  if(waiting)$('meta').textContent=topInfo?'Waiting for the episode player. Press Play to load the stream.':'Refresh this tab once to connect the player.'
+  else if(player?.source||player?.manifest)$('meta').textContent+=(player.source?' · Direct file':' · Stream')
+  $('go').hidden=waiting||(!known&&!player?.area)
   $('go').dataset.label=r?.kind==='Reel'?'↓  Download this Reel':'↓  Download video'
   formatUI()
   $('go').disabled=!ready
   $('extra').hidden=!player
   $('record').textContent=recording?'■ Stop and save':'● Record playback'
-  $('direct').hidden=!player?.source||r?.kind!=='Video'
-  if(!r||(!player&&!known))return null
+  $('direct').hidden=!player?.source||!['Video','Episode'].includes(r?.kind)
+  if(waiting||!r||(!player&&!known))return null
   const generic=['Video','Episode'].includes(r.kind)
   const url=generic?player?.source||player?.manifest||player?.href||r.url:r.url
-  return {url,ref:generic&&player&&url!==player.href?player.href:'',title:t.title}
+  return {url,pageUrl:t.url,ref:generic&&player&&url!==player.href?player.href:'',title:t.title}
 }
 function setupRange(){
   const url=$('pattern').value.trim(),e=episode(url)
@@ -226,13 +254,13 @@ async function init(){
   for(const id of ['from','to','guess'])$(id).oninput=preview
   action('season',setupRange)
   action('batch',()=>add(items.filter(i=>i.check.checked).map(({url,episode})=>({url,episode,title:episode}))))
-  const ping=native({action:'ping'}).catch(()=>({}))
+  ping=native({action:'ping'}).then(r=>!!r.ready).catch(()=>false)
   show('video')
-  ready=!!(await ping).ready
+  ready=await ping
   $('badge').textContent=ready?'● Ready':'Offline'
   $('go').disabled=!ready
   if(!ready)note('Local helper unavailable. Try Save in Chrome on a direct video.')
-  check()
-  setInterval(()=>{if(page==='video')inspect().catch(()=>{});if(page==='history')check()},3500)
+  setInterval(()=>{if(page==='video')inspect().catch(()=>{});},3500)
+  setInterval(()=>{if(page==='history')check()},10000)
 }
 init().catch(e=>note(e.message))

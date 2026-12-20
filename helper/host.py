@@ -113,20 +113,21 @@ def run():
     for line in p.stdout:
         s = line.decode('utf8','replace').strip()
         if s.startswith('RCPCT'):
-            send(status=s[5:].strip())
+            send(phase='transfer',status=s[5:].strip())
         elif s.startswith('RCTITLE'):
             title=s[7:]
+            send(status='Connecting to the video server…')
         elif s.startswith('RCFILE'):
             file = Path(s[6:]).name
         elif s.startswith('[Instagram]') and 'Downloading webpage' in s:
             send(status='Getting video and sound…')
         elif s.startswith('[Merger]'):
-            send(status='Joining video and audio…')
+            send(phase='processing',status='Joining video and audio…')
         elif 'ERROR:' in s:
             err = re.sub(r'https?://\S+', 'this link', s.split('ERROR:')[-1]).strip()[:200]
     p.wait()
     if not stopped.is_set() and file and (stage/file).is_file() and out!='original' and (audio or Path(file).suffix.lower()!='.'+out):
-        send(status='Preparing '+out.upper()+'…')
+        send(phase='processing',status='Preparing '+out.upper()+'…')
         target='converted.'+out
         options={'mp3':['-vn','-c:a','libmp3lame','-b:a','192k'],
                  'm4a':['-vn','-c:a','aac','-b:a','192k'],
@@ -147,7 +148,7 @@ def run():
     if stopped.is_set():
         send(stopped=True)
     elif file and (stage/file).is_file():
-        name=re.sub(r'[<>:"/\\|?*\x00-\x1f%]', '_',m.get('episode') or title or m.get('title') or 'Video')[:82].strip(' .')
+        name=re.sub(r'[<>:"/\\|?*\x00-\x1f%]', '_',m.get('episode') or (m.get('title') if m.get('ref') else '') or title or m.get('title') or 'Video')[:82].strip(' .')
         if reel:
             name+=' ['+url.split('/')[-2]+']'
         if not name or re.match(r'(?i)^(con|prn|aux|nul|com\d|lpt\d)(\.|$)',name):
@@ -172,6 +173,12 @@ def run():
     else:
         if 'sign in' in err.lower() and 'youtube' in err.lower():
             err='YouTube asked the downloader to sign in. Try Resume later, or refresh the video tab and use Record playback.'
+        elif re.search(r'timed? out|connection|bytes read|unreachable|resolve host|network is down',err,re.I):
+            err='Connection interrupted. Check your network and choose Resume. Partial data is kept.'
+        elif re.search(r'unsupported url|no video formats|no video could be found',err,re.I):
+            err='No downloadable video found. Play the video first, then reopen ReelCatch or try Record playback.'
+        elif re.search(r'HTTP Error 40[13]',err,re.I):
+            err='The site denied this link. Refresh the page and try the current video link.'
         send(error=err or 'No matching format. Try Best or a public video link.')
 
 if __name__=='__main__':

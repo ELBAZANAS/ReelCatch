@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ReelCatch",
-  "version": "2.1.0",
+  "version": "2.3.0",
   "description": "Find videos in this tab and save files, streams or audio locally.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAw8IP7xkP2pEK9VcZJOILO+Oq3UEiFyPoZX6ybiWhZgI+CDz2QyMDrgYvV66YRSntMyBOBynChflWA72TikYTp8rlcT7Cbj+lfT4oX4sRd+tfJb5HU9AxPtQGL6ZN+rD+x4eDxXMomNmmFr/r275YttBX9SYg96Aft504eAVhJCjYvN/9zxUeBDbUa2Kgexil4ltf9p0gH1Mm0E41pUyKh2Wp/qDsdU3vRRpgW90FIwSg0V3RM6rca9R1s/xmNavY3NV3/9OjbFrxElVXIMFmgmw2HcfyLci4SVFBt9wR7C5xl+Bxa94LnPXE5AJpnRa4nV5gkVdvQHtnrJCo6LTrJwIDAQAB",
   "icons": {

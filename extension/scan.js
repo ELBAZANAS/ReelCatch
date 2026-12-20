@@ -1,20 +1,32 @@
-let playlist='',seenAt='',lastPlay=0
-document.addEventListener('playing',e=>{
-  if(e.target instanceof HTMLVideoElement)lastPlay=Date.now()
-},true)
+// Keep a short list in the player document, never a cross-tab media catalogue.
+let streams=[],seenAt=location.href
+function remember(url,kind=''){
+  if(!/^https?:\/\//i.test(url)||url.length>12000)return
+  if(!kind&&!/\.(m3u8|mpd)(?:[?#]|$)/i.test(url))return
+  if(location.href!==seenAt){streams=[];seenAt=location.href}
+  if(streams.some(s=>s.url===url))return
+  streams.push({url,kind:kind||'playlist'})
+  if(streams.length>12)streams.shift()
+}
+if(!/(^|\.)(instagram\.com|youtube\.com)$/i.test(location.hostname)){
+  new PerformanceObserver(list=>{
+    for(const e of list.getEntries())remember(e.name)
+  }).observe({type:'resource',buffered:true})
+}
+function bestStream(){
+  if(seenAt!==location.href)return ''
+  const candidates=streams.filter(s=>!/(?:^|[\/_.-])(audio|subtitle|subtitles|text|iframe)(?:[\/_.-]|$)/i.test(new URL(s.url).pathname))
+  return (candidates.find(s=>/master|manifest|\.mpd/i.test(new URL(s.url).pathname))||
+    candidates.find(s=>s.kind==='playlist')||candidates.at(-1))?.url||''
+}
 function visible(v){
-  const s=getComputedStyle(v)
-  return v.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&s.visibility==='visible'&&visibleArea(v)>16000
+  return v.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&visibleArea(v)>16000
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
-  if(m.action==='playlist'){
-    playlist=m.url;seenAt=location.href
-    return
-  }
+  if(m.action==='playlist'){remember(m.url,m.kind);return}
   if(m.action!=='inspect')return
-  const page=route(location.href)
-  const topLevel=window===top
-  const frames=topLevel?[...document.querySelectorAll('iframe')].filter(visible).map(f=>f.src):[]
+  const page=route(location.href),topLevel=window===top
+  const frames=[...document.querySelectorAll('iframe')].filter(visible).map(f=>f.src)
   const links=[]
   if(m.collect&&topLevel&&['Video','Episode'].includes(page?.kind)){
     const e=episode(page.url)
@@ -28,14 +40,19 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       }
     }
   }
-  const candidates=[...document.querySelectorAll('video')].filter(v=>v.videoWidth&&v.readyState>=2&&!v.ended&&visible(v)&&
-    (v.played.length||v.currentTime>0)&&!v.closest('ytd-video-preview,ytd-moving-thumbnail-renderer,[inert],[aria-hidden="true"]'))
+  const stream=bestStream()
+  const direct=v=>[v.currentSrc,v.src,...Array.from(v.querySelectorAll('source'),s=>s.src)]
+    .find(u=>/^https?:\/\//i.test(u||''))||''
+  const candidates=[...document.querySelectorAll('video')].filter(v=>visible(v)&&!v.ended&&!v.mediaKeys&&
+    !v.closest('ytd-video-preview,ytd-moving-thumbnail-renderer,[inert],[aria-hidden="true"]')&&
+    ((v.videoWidth&&v.readyState>=2&&(v.played.length||v.currentTime>0))||
+      ((!topLevel||page?.kind==='Episode')&&(direct(v)||stream))))
   const v=candidates.sort((a,b)=>Number(a.paused)-Number(b.paused)||visibleArea(b)-visibleArea(a))[0]
   const info={frames,links,href:location.href,recording:!!recording}
-  if(v&&page&&!v.mediaKeys&&!(page.kind==='Video'&&(v.muted||v.defaultMuted)&&!v.controls&&(v.loop||v.autoplay)&&!document.fullscreenElement)){
-    const source=/^https?:/.test(v.currentSrc)?v.currentSrc:''
+  if(v&&page&&!(page.kind==='Video'&&(v.muted||v.defaultMuted)&&!v.controls&&(v.loop||v.autoplay)&&!document.fullscreenElement)){
+    const source=direct(v)
     Object.assign(info,{area:visibleArea(v),paused:v.paused,height:v.videoHeight,duration:v.duration,source,
-      manifest:!source&&seenAt===location.href&&lastPlay?playlist:''})
+      manifest:!source?stream:'',started:!!(v.played.length||v.currentTime>0)})
   }
   reply(info)
 })
