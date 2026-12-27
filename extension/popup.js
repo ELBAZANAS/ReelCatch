@@ -35,10 +35,14 @@ function render(){
   $('hold').classList.toggle('green',state.held)
   if(!['queue','history'].includes(page))return
   const history=page==='history',box=$(history?'files':'jobs')
-  box.replaceChildren()
+  const existing=new Map(Array.from(box.children,c=>[c.dataset.id,c]))
+  const fragment=document.createDocumentFragment()
   const list=history?jobs.filter(j=>j.state==='done').sort((a,b)=>b.date-a.date):waiting
-  if(!list.length)box.append(el('p',history?'No saved downloads yet.':'Your queue is empty.'))
+  if(!list.length)fragment.append(el('p',history?'No saved downloads yet.':'Your queue is empty.'))
   for(const j of list){
+    const previous=existing.get(j.id)
+    const key=JSON.stringify([j.status,j.state,j.rate,state.held])
+    if(previous&&previous.dataset.key===key){fragment.append(previous);continue}
     const card=el('div','','card'),name=el('div',j.file||j.episode||j.title,'name')
     name.title=name.textContent
     const status=j.state==='queued'?(state.held?'On hold · Select Continue queue':'Starting soon…'):j.status
@@ -83,17 +87,19 @@ function render(){
       btn(j.rate?'Speed · '+j.rate+' KiB/s':'Speed · Unlimited','speed')
       btn('Delete','cancel',true)
     }
-    box.append(card)
+    card.dataset.id=j.id;card.dataset.key=key;fragment.append(card)
   }
+  box.replaceChildren(fragment)
 }
 const isAudio=()=>['mp3','wav','m4a'].includes($('output').value)
 function formatUI(){
+  $('smallLabel').hidden=!['mp4','mkv'].includes($('output').value)
   $('qualityLabel').hidden=$('subLabel').hidden=isAudio()
   $('go').textContent=isAudio()?'↓  Download '+$('output').value.toUpperCase():$('go').dataset.label||'↓  Download video'
 }
 async function add(list){
   if(!ready&&!await ping)throw Error('Local helper offline. Check that ReelCatch is installed.')
-  const {count}=await send('add',{items:list.map(i=>({...i,format:$('output').value,quality:isAudio()?'best':$('quality').value,subs:!isAudio()&&$('subs').checked}))})
+  const {count}=await send('add',{items:list.map(i=>({...i,small:!$('smallLabel').hidden&&$('small').checked,format:$('output').value,quality:isAudio()?'best':$('quality').value,subs:!isAudio()&&$('subs').checked}))})
   show('queue')
   if(!count)note('Already in your queue.')
   else if(count<list.length)note('Skipped duplicate links.')
@@ -101,37 +107,17 @@ async function add(list){
 const message=(frameId,action,collect=false)=>chrome.tabs.sendMessage(tab.id,{action,collect},{frameId})
 async function inspect(collect=false){
   const t=await chrome.tabs.get(tab.id),r=route(t.url)
+  if(!collect&&t.url!==lastURL&&page!=='video')return null
   const previous=lastURL
   lastURL=t.url
-  let info=[],topInfo
-  if(r){
-    const frames=await chrome.webNavigation.getAllFrames({tabId:tab.id}).catch(()=>[])||[]
-    info=(await Promise.all(frames.map(async f=>{
-      try{return {...await message(f.frameId,'inspect',collect),id:f.frameId,parent:f.parentFrameId}}catch{return null}
-    }))).filter(Boolean)
-    topInfo=info.find(f=>!f.id)
-  }
+  const scan=await findPlayer(t,collect)
+  const {info,topInfo,episodePage}=scan
+  player=scan.player
   if(previous!==t.url||collect){
     links=topInfo?.links||[]
     $('pattern').value=['Video','Episode'].includes(r?.kind)&&(episode(t.url)||links.length)?t.url:''
     setupRange()
   }
-  const episodePage=r?.kind==='Episode'
-  function visibleChain(f){
-    const visited=new Set()
-    while(f.id){
-      if(visited.has(f.id))return false
-      visited.add(f.id)
-      const parent=info.find(x=>x.id===f.parent)
-      if(!parent?.frames?.some(src=>{
-        try{return src===f.href||new URL(src).origin===new URL(f.href).origin}catch{return false}
-      }))return false
-      f=parent
-    }
-    return true
-  }
-  const eligible=info.filter(f=>f.area&&(f.started||episodePage)&&visibleChain(f))
-  player=eligible.sort((a,b)=>Number(a.paused)-Number(b.paused)||b.area-a.area)[0]
   const recording=info.find(f=>f.recording)
   if(recording)player=recording
   $('site').textContent=r?new URL(t.url).hostname.replace(/^www\./,'').toUpperCase():'THIS TAB'
@@ -205,6 +191,8 @@ async function init(){
   $('quality').value=state.quality==='audio'?'best':state.quality
   $('output').value=state.quality==='audio'?'mp3':state.output
   $('subs').checked=state.subs
+  $('small').checked=!!(await chrome.storage.local.get('small')).small
+  $('small').onchange=()=>chrome.storage.local.set({small:$('small').checked})
   for(const id of ['quality','output','subs'])$(id).onchange=()=>{
     formatUI()
     chrome.storage.local.set({quality:$('quality').value,output:$('output').value,subs:$('subs').checked})
@@ -253,7 +241,7 @@ async function init(){
   $('pattern').oninput=setupRange
   for(const id of ['from','to','guess'])$(id).oninput=preview
   action('season',setupRange)
-  action('batch',()=>add(items.filter(i=>i.check.checked).map(({url,episode})=>({url,episode,title:episode}))))
+  action('batch',()=>add(items.filter(i=>i.check.checked).map(({url,episode})=>({url,episode,title:episode,resolve:$('resolve').checked}))))
   ping=native({action:'ping'}).then(r=>!!r.ready).catch(()=>false)
   show('video')
   ready=await ping

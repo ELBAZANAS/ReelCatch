@@ -33,7 +33,7 @@ Play a video you have permission to save. Open ReelCatch and check the title. Ch
 
 The extension passes your selection to a local Python helper. It uses yt-dlp to fetch the source and FFmpeg when conversion is needed. Open **Queue** to see progress or **History** to locate a finished file in **Downloads/ReelCatch**.
 
-For a series, open **Episodes** and review the links before queuing them. An asterisk marks a predicted URL that might not exist. [See the full guide](docs/guide.md) for subtitles, speed limits, recording and interrupted transfers.
+For smaller MP4 or MKV files, select **Smaller file**. For a series, open **Episodes** and review the links before queuing them. An asterisk marks a predicted URL that might not exist. If episodes rely on embedded players, opt in to loading them in temporary muted tabs. [See the full guide](docs/guide.md) for subtitles, speed limits, recording and interrupted transfers.
 
 ## Privacy and limits
 

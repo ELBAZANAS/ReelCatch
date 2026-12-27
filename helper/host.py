@@ -60,8 +60,11 @@ def run():
     if out not in ('original','mp4','mkv','mp3','m4a','wav'):
         raise ValueError('Unknown output format')
     audio=out in ('mp3','m4a','wav')
+    small=bool(m.get('small')) and out in ('mp4','mkv')
+    if small and q not in ('480','360'):q='720'
     limit = '[height<=?'+q+']' if q in ('2160','1440','1080','720','480','360') else ''
     fmt = 'ba/b' if audio else f'bv*{limit}+ba/b{limit}/bv{limit}'
+    if limit and out in ('mp4','mkv'):fmt+='/wv+ba/w'
     reel = re.fullmatch(r'https://www\.instagram\.com/reel/[\w-]+/',url)
     if reel and q=='best' and not audio:
         fmt = 'b[ext=mp4]/bv+ba/b'
@@ -126,13 +129,21 @@ def run():
         elif 'ERROR:' in s:
             err = re.sub(r'https?://\S+', 'this link', s.split('ERROR:')[-1]).strip()[:200]
     p.wait()
-    if not stopped.is_set() and file and (stage/file).is_file() and out!='original' and (audio or Path(file).suffix.lower()!='.'+out):
+    resize=False
+    if not stopped.is_set() and file and (stage/file).is_file() and limit and out in ('mp4','mkv'):
+        probe=subprocess.run([str(base/'ffmpeg.exe'),'-nostdin','-hide_banner','-i',str(stage/file)],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+        size=re.search(rb'Video: [^\r\n]*? (\d{2,5})x(\d{2,5})\b',probe.stderr)
+        resize=bool(size and min(int(size[1]),int(size[2]))>int(q))
+    if not stopped.is_set() and file and (stage/file).is_file() and out!='original' and (small or resize or audio or Path(file).suffix.lower()!='.'+out):
         send(phase='processing',status='Preparing '+out.upper()+'…')
         target='converted.'+out
         options={'mp3':['-vn','-c:a','libmp3lame','-b:a','192k'],
                  'm4a':['-vn','-c:a','aac','-b:a','192k'],
                  'wav':['-vn','-c:a','pcm_s16le']}
         attempts=[options[out]] if audio else [['-c','copy'],['-c:v','libx264','-threads','2','-preset','veryfast','-crf','20','-c:a','aac']]
+        if small or resize:
+            scale=f"scale=w='if(gte(iw,ih),-2,min(iw,{q}))':h='if(gte(iw,ih),min(ih,{q}),-2)'"
+            attempts=[['-vf',scale,'-c:v','libx264','-threads','2','-preset','veryfast','-crf','26' if small else '22','-c:a','aac','-b:a','128k']]
         for args in attempts:
             if stopped.is_set():break
             p=subprocess.Popen([str(base/'ffmpeg.exe'),'-nostdin','-loglevel','error','-y','-i',str(stage/file),
@@ -140,7 +151,8 @@ def run():
                                 stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
             if stopped.is_set() and p.poll() is None:p.kill()
             if p.wait()==0:
-                file=target
+                if not (small and not resize and Path(file).suffix.lower()=='.'+out and (stage/target).stat().st_size>=(stage/file).stat().st_size):
+                    file=target
                 break
         else:
             if not stopped.is_set():

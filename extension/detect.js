@@ -27,3 +27,32 @@ function episode(url){
   const prefix=url.slice(0,pos),suffix=url.slice(pos+(digits.length||4)),width=digits.startsWith('0')?digits.length:1
   return {pattern:prefix+'{ep}'+suffix,n:Number(digits||1),link:i=>prefix+String(i).padStart(width,'0')+suffix}
 }
+
+async function findPlayer(t,collect=false,forceEpisode=false){
+  const r=route(t.url)
+  let info=[],topInfo
+  if(r){
+    const frames=await chrome.webNavigation.getAllFrames({tabId:t.id}).catch(()=>[])||[]
+    info=(await Promise.all(frames.map(async f=>{
+      try{return {...await chrome.tabs.sendMessage(t.id,{action:'inspect',collect},{frameId:f.frameId}),id:f.frameId,parent:f.parentFrameId}}catch{return null}
+    }))).filter(Boolean)
+    topInfo=info.find(f=>!f.id)
+  }
+  const episodePage=forceEpisode||r?.kind==='Episode'
+  function visibleChain(f){
+    const visited=new Set()
+    while(f.id){
+      if(visited.has(f.id))return false
+      visited.add(f.id)
+      const parent=info.find(x=>x.id===f.parent)
+      if(!parent?.frames?.some(src=>{
+        try{return src===f.href||new URL(src).origin===new URL(f.href).origin}catch{return false}
+      }))return false
+      f=parent
+    }
+    return true
+  }
+  const eligible=info.filter(f=>f.area&&(f.started||episodePage)&&visibleChain(f))
+  const player=eligible.sort((a,b)=>Number(a.paused)-Number(b.paused)||b.area-a.area)[0]
+  return {info,topInfo,player,episodePage}
+}

@@ -7,7 +7,7 @@
 <div id="format"><div class="row">
 <label>Format<select id="output" aria-label="File format"><option value="mp4">MP4 video</option><option value="mkv">MKV video</option><option value="original">Original</option><option value="mp3">MP3 audio</option><option value="m4a">M4A audio</option><option value="wav">WAV audio</option></select></label>
 <label id="qualityLabel">Quality<select id="quality" aria-label="Video quality"><option value="best">Best available</option><option value="2160">Up to 2160p</option><option value="1440">Up to 1440p</option><option value="1080">Up to 1080p</option><option value="720">Up to 720p</option><option value="480">Up to 480p</option><option value="360">Up to 360p</option></select></label></div>
-<label id="subLabel"><input type="checkbox" id="subs"> Include subtitles if available</label></div>
+<label id="smallLabel" style="margin-top:10px"><input type="checkbox" id="small"> Smaller file · up to 720p · slower</label><label id="subLabel"><input type="checkbox" id="subs"> Include subtitles if available</label></div>
 <button class="primary" id="go"  hidden>Download</button>
 <div class="row" id="extra" hidden><button id="record">● Record playback</button><button id="direct" hidden>Save in Chrome</button></div></section>
 <h2>Download a link</h2><form class="row" id="paste"><input id="url" type="url" required placeholder="Paste a video or stream URL" aria-label="Video URL"><button class="green">Add</button></form>
@@ -18,7 +18,7 @@
 <p id="explain"></p>
 <div class="row"><label>From <input type="number" id="from" min="0"></label><label>To <input type="number" id="to" min="0"></label><button id="season">All found</button></div>
 <label id="generate"><input type="checkbox" id="guess"> Fill gaps using the URL pattern</label>
-<div id="preview"></div>
+<label style="margin-top:10px"><input type="checkbox" id="resolve"> Load embedded players in temporary muted tabs</label><div id="preview"></div>
 <button class="primary" id="batch">Queue episodes</button>
 </div>
 <div id="queue" hidden><div class="row"><h2>Downloads</h2><button id="hold"></button></div><p id="holdhint"></p><div id="jobs"></div></div>
